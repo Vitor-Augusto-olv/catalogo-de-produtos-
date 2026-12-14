@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel AVR Pack</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" rel="stylesheet">
+<link href="style.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<header><div><h1>Painel AVR Pack</h1></div></header>
+<main>
+<form id="login">
+  <input name="email" type="email" placeholder="E-mail" required>
+  <input name="senha" type="password" placeholder="Senha" required>
+  <button class="principal">Entrar</button>
+</form>
+<div id="painel" hidden>
+  <h2 id="titulo">Novo produto</h2>
+  <form id="form">
+    <input name="nome" placeholder="Nome do produto" required>
+    <input name="categoria" placeholder="Categoria" list="cats" required><datalist id="cats"></datalist>
+    <label>Foto <input name="foto" type="file" accept="image/*"></label>
+    <div id="vars"></div>
+    <button type="button" id="mais">Adicionar tamanho</button>
+    <button class="principal">Salvar produto</button>
+    <button type="button" id="cancelar">Limpar</button>
+  </form>
+  <h2>Produtos</h2>
+  <input id="busca" type="search" placeholder="Buscar">
+  <div id="lista"></div>
+</div>
+</main>
+<script>
+let produtos = [], editando = null;
+const form = $("#form");
+
+function linha(v = {}) {
+  $("#vars").insertAdjacentHTML("beforeend", `<div class="var">
+    <input placeholder="Tamanho" value="${esc(v.tamanho)}">
+    <input type="number" step="0.01" min="0" placeholder="Preço" value="${esc(v.preco)}" required>
+    <input type="number" min="0" placeholder="Estoque" value="${esc(v.estoque)}" required>
+    <button type="button" aria-label="Remover tamanho">×</button></div>`);
+}
+$("#mais").onclick = () => linha();
+$("#vars").onclick = e => { if (e.target.tagName === "BUTTON" && $("#vars").children.length > 1) e.target.parentElement.remove(); };
+
+function limpar() {
+  editando = null; form.reset(); $("#vars").innerHTML = ""; linha(); $("#titulo").textContent = "Novo produto";
+}
+$("#cancelar").onclick = limpar;
+
+function listar() {
+  const q = $("#busca").value.toLowerCase();
+  $("#lista").innerHTML = produtos.filter(p => p.nome.toLowerCase().includes(q)).map(p => `<div class="item" data-id="${p.id}">
+    <span>${esc(p.nome)} (estoque: ${p.variacoes.reduce((s, v) => s + v.estoque, 0)})</span>
+    <button data-a="editar">Editar</button><button data-a="excluir">Excluir</button></div>`).join("");
+  $("#cats").innerHTML = [...new Set(produtos.map(p => p.categoria))].map(c => `<option value="${esc(c)}">`).join("");
+}
+$("#busca").oninput = listar;
+
+async function carregar() {
+  const { data, error } = await db.from("produtos").select("*").order("nome");
+  if (error) return alert(error.message);
+  produtos = data; listar();
+}
+
+$("#lista").onclick = async e => {
+  const acao = e.target.dataset.a; if (!acao) return;
+  const p = produtos.find(p => p.id == e.target.parentElement.dataset.id);
+  if (acao === "editar") {
+    limpar(); editando = p; $("#titulo").textContent = "Editando: " + p.nome;
+    form.nome.value = p.nome; form.categoria.value = p.categoria;
+    $("#vars").innerHTML = ""; p.variacoes.forEach(linha); scrollTo(0, 0);
+  } else if (confirm(`Excluir "${p.nome}"?`)) {
+    const { error } = await db.from("produtos").delete().eq("id", p.id);
+    if (error) return alert(error.message);
+    limpar(); carregar();
+  }
+};
+
+async function enviarFoto(arquivo) {
+  const img = await createImageBitmap(arquivo);
+  const k = Math.min(1, 900 / Math.max(img.width, img.height));
+  const c = Object.assign(document.createElement("canvas"), { width: img.width * k, height: img.height * k });
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, "image/webp", 0.85));
+  const nome = crypto.randomUUID();
+  const { error } = await db.storage.from("fotos").upload(nome, blob, { contentType: blob.type });
+  if (error) throw error;
+  return db.storage.from("fotos").getPublicUrl(nome).data.publicUrl;
+}
+
+form.onsubmit = async e => {
+  e.preventDefault();
+  const botao = e.submitter; botao.disabled = true;
+  try {
+    const p = {
+      nome: form.nome.value.trim(), categoria: form.categoria.value.trim(),
+      variacoes: [...$("#vars").children].map(l => {
+        const [t, pr, es] = l.querySelectorAll("input");
+        return { tamanho: t.value.trim(), preco: +pr.value, estoque: +es.value };
+      })
+    };
+    if (form.foto.files[0]) p.foto_url = await enviarFoto(form.foto.files[0]);
+    const q = editando ? db.from("produtos").update(p).eq("id", editando.id) : db.from("produtos").insert(p);
+    const { error } = await q;
+    if (error) throw error;
+    limpar(); await carregar();
+  } catch (err) { alert("Não foi possível salvar: " + err.message); }
+  botao.disabled = false;
+};
+
+function entrar() { $("#login").hidden = true; $("#painel").hidden = false; limpar(); carregar(); }
+$("#login").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target;
+  const { error } = await db.auth.signInWithPassword({ email: f.email.value, password: f.senha.value });
+  error ? alert("E-mail ou senha incorretos.") : entrar();
+};
+db.auth.getSession().then(({ data }) => data.session && entrar());
+</script>
+</body>
+</html>

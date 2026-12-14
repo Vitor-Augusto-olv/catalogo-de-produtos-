@@ -1,0 +1,25 @@
+:root{--azul:#12305b;--kraft:#c8a165;--linha:#d9dde3;--texto:#1b1f27;--suave:#5d6673}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 Archivo,Arial,sans-serif;color:var(--texto);background:#fff}
+header{background:var(--azul);color:#fff;border-bottom:6px solid var(--kraft);padding:20px}
+header>div,main,nav{max-width:1040px;margin:auto}
+h1{margin:0;font-size:1.7rem;font-stretch:125%}
+main{padding:16px 20px 48px}
+input,select,button{font:inherit;padding:10px;border:1px solid var(--linha);border-radius:4px;background:#fff;color:var(--texto);width:100%}
+button{cursor:pointer;width:auto}
+.principal,.ativo{background:var(--azul);color:#fff;border-color:var(--azul)}
+nav{display:flex;gap:8px;overflow-x:auto;padding:12px 20px}
+nav button{white-space:nowrap}
+h2{font-size:1.25rem;border-bottom:2px solid var(--azul);padding-bottom:6px;margin-top:32px}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:24px 16px}
+.grade img,.sem-foto{width:100%;aspect-ratio:1;object-fit:contain;background:#f3f4f6;display:block}
+h3{font-size:1rem;margin:8px 0}
+.tamanhos{display:flex;flex-wrap:wrap;gap:4px}
+.tamanhos button{padding:4px 8px;font-size:.85rem}
+.preco{font-size:1.35rem;font-weight:700;margin:8px 0 0}
+.esgotado{color:#a12622;font-size:.85rem}
+form{display:grid;gap:10px;max-width:520px}
+.var{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px}
+.item{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--linha)}
+.item span{flex:1}
+[hidden]{display:none!important}

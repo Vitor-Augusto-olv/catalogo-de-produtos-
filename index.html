@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVR Pack Embalagens</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" rel="stylesheet">
+<link href="style.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<header><div><h1>AVR Pack Embalagens</h1></div></header>
+<nav id="cats"></nav>
+<main>
+  <input id="busca" type="search" placeholder="Buscar produto" aria-label="Buscar produto">
+  <div id="lista">Carregando produtos…</div>
+</main>
+<script>
+let produtos = [], cat = "Todos";
+
+function card(p) {
+  return `<article data-id="${p.id}">
+    ${p.foto_url ? `<img loading="lazy" src="${esc(p.foto_url)}" alt="${esc(p.nome)}">` : '<div class="sem-foto"></div>'}
+    <h3>${esc(p.nome)}</h3>
+    <div class="tamanhos">${p.variacoes.map((v, i) => v.tamanho ? `<button data-i="${i}" class="${i ? "" : "ativo"}">${esc(v.tamanho)}</button>` : "").join("")}</div>
+    <div class="valor">${valor(p.variacoes[0])}</div></article>`;
+}
+const valor = v => `<p class="preco">${brl(v.preco)}</p>${v.estoque > 0 ? "" : '<span class="esgotado">Esgotado</span>'}`;
+
+function desenhar() {
+  const cats = [...new Set(produtos.map(p => p.categoria))];
+  $("#cats").innerHTML = ["Todos", ...cats].map(c => `<button class="${c === cat ? "ativo" : ""}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+  const q = $("#busca").value.toLowerCase();
+  const html = cats.filter(c => cat === "Todos" || c === cat).map(c => {
+    const itens = produtos.filter(p => p.categoria === c && p.nome.toLowerCase().includes(q));
+    return itens.length ? `<h2>${esc(c)}</h2><div class="grade">${itens.map(card).join("")}</div>` : "";
+  }).join("");
+  $("#lista").innerHTML = html || "<p>Nenhum produto encontrado.</p>";
+}
+
+$("#busca").oninput = desenhar;
+$("#cats").onclick = e => { if (e.target.dataset.c) { cat = e.target.dataset.c; desenhar(); } };
+$("#lista").onclick = e => {
+  const i = e.target.dataset.i;
+  if (i === undefined) return;
+  const el = e.target.closest("article");
+  const p = produtos.find(p => p.id == el.dataset.id);
+  el.querySelectorAll("button").forEach(b => b.classList.toggle("ativo", b === e.target));
+  el.querySelector(".valor").innerHTML = valor(p.variacoes[i]);
+};
+
+db.from("produtos").select("*").order("nome").then(({ data, error }) => {
+  if (error) return $("#lista").textContent = "Não foi possível carregar os produtos. Tente novamente.";
+  produtos = data; desenhar();
+});
+</script>
+</body>
+</html>
